@@ -80,8 +80,14 @@ const registerUser = asyncHandler(async (req, res) => {
 
     const user = await User.create({
         fullname,
-        avatar: avatar.url,
-        coverImage: coverImage?.url || "",
+        avatar: {
+            url: avatar.url,
+            public_id: avatar.public_id
+        },
+        coverImage: {
+            url: coverImage?.url || "",
+            public_id: coverImage?.public_id || "",
+        },
         email,
         password,
         username: username.toLowerCase(),
@@ -118,6 +124,7 @@ const loginUser = asyncHandler(async (req, res) => {
     access and refresh token
     send cookie
     */
+
 
     const { email, username, password } = req.body;
 
@@ -285,27 +292,36 @@ const updateAccountDetails = asyncHandler(async (req, res) => {
 })
 
 const updateUserAvatar = asyncHandler(async (req, res) => {
+
     const avatarLocalPath = req.file?.path // If multiple files are uploaded then use files else file
+
 
     if (!avatarLocalPath) {
         throw new ApiError(400, "Avatar file is missing")
     }
-
-
     const avatar = await uploadOnCloudinary(avatarLocalPath)
+
     if (!avatar.url) {
         throw new ApiError(400, "Error while uploading on Avatar")
     }
 
-    const deleteResponse = await deleteOnCloudinary(avatar.public_id);
-    console.log(deleteResponse);
+    const previousImage = req.user?.avatar.public_id;
+
+    const imageDelete = await deleteOnCloudinary(previousImage)
+
+    if (!imageDelete) {
+        throw new ApiError(400, "Error while deleting file of Avatar")
+    }
 
 
     const user = await User.findByIdAndUpdate(
         req.user?._id,
         {
             $set: {
-                avatar: avatar.url
+                avatar: {
+                    url: avatar.url,
+                    public_id: avatar.public_id
+                }
             }
         },
         { new: true }
@@ -316,6 +332,7 @@ const updateUserAvatar = asyncHandler(async (req, res) => {
         .json(
             new ApiResponse(200, user, "Avatar Updated Successfully")
         )
+
 
 })
 
@@ -331,15 +348,20 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Error while uploading Cover Image")
     }
 
-    const deleteImage = await deleteOnCloudinary(coverImage.public_id);
-    console.log(deleteImage);
+
+    const previousImage = req.user?.coverImage.public_id;
+
+    const imageDelete = await deleteOnCloudinary(previousImage)
 
 
     const user = await User.findByIdAndUpdate(
         req.user?._id,
         {
             $set: {
-                coverImage: coverImage.url
+                coverImage: {
+                    url: coverImage.url,
+                    public_id: coverImage.public_id
+                }
             }
         },
         { new: true }

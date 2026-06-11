@@ -25,12 +25,24 @@ const userSchema = new Schema(
             trim: true,
             index: true,
         },
-        avatar: {
-            type: String,
-            required: true,
+        avatar:
+        {
+            url: {
+                type: String,
+                required: true,
+            },
+            public_id: {
+                type: String,
+                required: true,
+            }
         },
         coverImage: {
-            type: String,
+            url: {
+                type: String,
+            },
+            public_id: {
+                type: String,
+            }
         },
         watchHistory: [
             {
