@@ -1,41 +1,229 @@
-import mongoose, {isValidObjectId} from "mongoose"
-import {Video} from "../models/video.model.js"
-import {User} from "../models/user.model.js"
-import {ApiError} from "../utils/ApiError.js"
-import {ApiResponse} from "../utils/ApiResponse.js"
-import {asyncHandler} from "../utils/asyncHandler.js"
-import {uploadOnCloudinary} from "../utils/cloudinary.js"
+import mongoose, { isValidObjectId } from "mongoose"
+import { Video } from "../models/video.model.js"
+import { User } from "../models/user.model.js"
+import { ApiError } from "../utils/ApiError.js"
+import { ApiResponse } from "../utils/ApiResponse.js"
+import { asyncHandler } from "../utils/asyncHandler.js"
+import { deleteOnCloudinary, uploadOnCloudinary } from "../utils/cloudinary.js"
 
-
-const getAllVideos = asyncHandler(async (req, res) => {
-    const { page = 1, limit = 10, query, sortBy, sortType, userId } = req.query
-    //TODO: get all videos based on query, sort, pagination
-})
 
 const publishAVideo = asyncHandler(async (req, res) => {
-    const { title, description} = req.body
-    // TODO: get video, upload to cloudinary, create video
-})
+    const { title, description } = req.body
 
-const getVideoById = asyncHandler(async (req, res) => {
-    const { videoId } = req.params
-    //TODO: get video by id
+
+    const videoLocalPath = req.files?.videoFile[0]?.path
+    const thumbnailLocalPath = req.files?.thumbnail[0]?.path
+
+    if (!videoLocalPath || !thumbnailLocalPath) {
+        throw new ApiError(400, "All file is required")
+    }
+
+    const videoUpload = await uploadOnCloudinary(videoLocalPath)
+    const thumbnailUpload = await uploadOnCloudinary(thumbnailLocalPath)
+
+    if (!videoUpload || !thumbnailUpload) {
+        throw new ApiError(400, "All file is required")
+    }
+
+    const video = await Video.create({
+        videoFile: {
+            url: videoUpload.url,
+            public_id: videoUpload.public_id
+        },
+        thumbnail: {
+            url: thumbnailUpload.url,
+            public_id: thumbnailUpload.public_id
+        },
+        title,
+        description,
+        duration: videoUpload.duration,
+        owner: req.user._id
+    })
+
+    const videoResult = await Video.findById(video._id)
+
+    if (!videoResult) {
+        throw new ApiError(500, "Error while uploading video for user")
+    }
+    console.log("Final Step")
+    return res
+        .status(201)
+        .json(new ApiResponse(200, videoResult, "Video Successfully Uploaded"))
+
 })
 
 const updateVideo = asyncHandler(async (req, res) => {
     const { videoId } = req.params
-    //TODO: update video details like title, description, thumbnail
+    if (!videoId) {
+        throw new ApiError(400, "Video Id is required")
+    }
+
+    const updatingUser = req.user._id;
+    const prevImage = await Video.findById(videoId)
+    if (!prevImage) {
+        throw new ApiError(400, "Error in fetching old thumbnail ")
+    }
+
+    if (!prevImage.owner.equals(updatingUser)) {
+        throw new ApiError(400, "Unauthorized to make changes")
+    }
+
+
+    const { title, description } = req.body
+
+    const thumbnailLocalPath = req.file?.path
+
+    if (!thumbnailLocalPath || !title || !description) {
+        throw new ApiError(400, "All fields are  required")
+    }
+
+    const thumbnailUpload = await uploadOnCloudinary(thumbnailLocalPath)
+    if (!thumbnailUpload.url) {
+        throw new ApiError(400, "Error while uploading file ")
+    }
+
+
+    const prevImageUrl = prevImage?.thumbnail.public_id
+    if (!prevImageUrl) {
+        throw new ApiError(400, "Error in fetching old image public ID")
+    }
+
+    const prevDelete = await deleteOnCloudinary(prevImageUrl);
+    if (!prevDelete) {
+        throw new ApiError(400, "Error in deleting from cloudinary")
+    }
+
+    const video = await Video.findByIdAndUpdate(
+        videoId,
+        {
+            $set: {
+                title,
+                description,
+                thumbnail: {
+                    url: thumbnailUpload.url,
+                    public_id: thumbnailUpload.public_id
+                },
+
+            }
+        }, {
+        new: true
+    }
+    )
+
+    return res
+        .status(200)
+        .json(new ApiResponse(200, video, "Details updated Successfully"))
+
+})
+
+const getVideoById = asyncHandler(async (req, res) => {
+    const { videoId } = req.params
+
+    if (!videoId) {
+        throw new ApiError(400, "Video ID is required")
+    }
+
+    const getVideo = await Video.findByIdAndUpdate(videoId, {
+        $inc: {
+            views: 1,
+        }
+    }, { new: true });
+
+    if (!getVideo) {
+        throw new ApiError(400, "Invalid Video ID")
+    }
+
+    return res
+        .status(200)
+        .json(new ApiResponse(200, getVideo, "Video fetched Successfully"))
 
 })
 
 const deleteVideo = asyncHandler(async (req, res) => {
     const { videoId } = req.params
-    //TODO: delete video
+
+    if (!videoId) {
+        throw new ApiError(400, "Video ID is required")
+    }
+
+    const video = await Video.findById(videoId);
+
+    if (!video) {
+        throw new ApiError(400, "Invalid Video ID")
+    }
+
+    const userID = req.user?._id
+    if (!userID.equals(video.owner)) {
+        throw new ApiError(400, "Unauthorized to delete")
+    }
+
+    console.log(video.videoFile.public_id)
+    console.log(video.thumbnail.public_id)
+    const deleteVideoCloudinary = await deleteOnCloudinary(video.videoFile.public_id, "video")
+    const deletePhotoCloudinary = await deleteOnCloudinary(video.thumbnail.public_id)
+
+    if (!deleteVideoCloudinary || !deletePhotoCloudinary) {
+        throw new ApiError(400, "Error deleting files from cloudinary")
+    }
+    await video.deleteOne();
+
+
+    return res
+        .status(200)
+        .json(new ApiResponse(201, video, "Video Deleted Successfully"))
+
 })
 
 const togglePublishStatus = asyncHandler(async (req, res) => {
     const { videoId } = req.params
+
+    if (!videoId) {
+        throw new ApiError(400, "Video ID is required");
+    }
+
+    const getVideo = await Video.findById(videoId);
+
+    if (!getVideo) {
+        throw new ApiError(400, "Video not found ")
+    }
+
+    if (!req.user._id.equals(getVideo.owner)) {
+        throw new ApiError(400, "Unauthorized to make changes")
+    }
+
+    console.log(getVideo)
+    const updatedVideoStatus = await Video.findByIdAndUpdate(videoId, {
+        $set: {
+            isPublished: !getVideo.isPublished
+        }
+    }, { new: true })
+
+    if (!updatedVideoStatus) {
+        throw new ApiError(400, "Error while updating the status")
+    }
+
+    return res
+        .status(200)
+        .json(new ApiResponse(201, updatedVideoStatus, "Publish Status Changed Successfully"))
+
 })
+
+
+const getAllVideos = asyncHandler(async (req, res) => {
+
+    const videos = await Video.find({ isPublished: true }).populate("owner", "username fullname avatar").sort({ createdAt: -1 })
+
+    if (!videos.length === 0) {
+        return res
+            .status(200)
+            .json(new ApiResponse(200, videos, "No Videos to display"))
+    }
+    return res
+        .status(200)
+        .json(new ApiResponse(201, videos, "Videos fetched Successfully"))
+
+})
+
 
 export {
     getAllVideos,
