@@ -77,9 +77,10 @@ const getUserChannelSubscribers = asyncHandler(async (req, res) => {
                 $unwind: "$subscribers"
             }, {
                 $project: {
-                    _id: 0,
+                    _id: "$subscribers._id",
                     fullname: "$subscribers.fullname",
                     username: "$subscribers.username",
+                    avatar: "$subscribers.avatar",
                 }
             }
         ]
@@ -118,9 +119,10 @@ const getSubscribedChannels = asyncHandler(async (req, res) => {
         },
         {
             $project: {
-                _id: 0,
+                _id: "$channels._id",
                 username: "$channels.username",
                 fullname: "$channels.fullname",
+                avatar: "$channels.avatar",
             }
         }
     ])

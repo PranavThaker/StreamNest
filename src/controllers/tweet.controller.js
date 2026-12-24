@@ -57,10 +57,24 @@ const getUserTweets = asyncHandler(async (req, res) => {
             $unwind: "$owner"
         },
         {
+            $lookup: {
+                from: "likes",
+                localField: "_id",
+                foreignField: "tweet",
+                pipeline: [{ $match: { likedBy: req.user._id } }],
+                as: "myLike"
+            }
+        },
+        {
+            $addFields: { isLiked: { $gt: [{ $size: "$myLike" }, 0] } }
+        },
+        {
             $project: {
                 "owner.username": 1,
+                "owner.avatar": 1,
                 content: 1,
-                createdAt: 1
+                createdAt: 1,
+                isLiked: 1
             }
         }
     ])
