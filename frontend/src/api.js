@@ -96,6 +96,7 @@ export const api = {
 
     // Tweets
     tweets: (userId) => request(`/tweets/user/${userId}`),
+    latestTweets: () => request("/tweets/latest"),
     addTweet: (content) => post("/tweets", { content }),
     updateTweet: (id, content) => patch(`/tweets/${id}`, { content }),
     deleteTweet: (id) => remove(`/tweets/${id}`),

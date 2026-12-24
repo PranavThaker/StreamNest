@@ -1,9 +1,50 @@
 import mongoose, { isValidObjectId } from "mongoose"
 import { Tweet } from "../models/tweet.model.js"
+import { Subscription } from "../models/subscription.model.js"
 import { User } from "../models/user.model.js"
 import { ApiError } from "../utils/ApiError.js"
 import { ApiResponse } from "../utils/ApiResponse.js"
 import { asyncHandler } from "../utils/asyncHandler.js"
+
+// Adds the owner, the number of likes, and whether this user liked it
+const tweetDetails = (userId) => [
+    {
+        $lookup: {
+            from: "users",
+            localField: "owner",
+            foreignField: "_id",
+            as: "owner"
+        }
+    },
+    {
+        $unwind: "$owner"
+    },
+    {
+        $lookup: {
+            from: "likes",
+            localField: "_id",
+            foreignField: "tweet",
+            as: "likes"
+        }
+    },
+    {
+        $addFields: {
+            likesCount: { $size: "$likes" },
+            isLiked: { $in: [userId, "$likes.likedBy"] }
+        }
+    },
+    {
+        $project: {
+            "owner.username": 1,
+            "owner.fullname": 1,
+            "owner.avatar": 1,
+            content: 1,
+            createdAt: 1,
+            isLiked: 1,
+            likesCount: 1
+        }
+    }
+]
 
 const createTweet = asyncHandler(async (req, res) => {
 
@@ -45,38 +86,7 @@ const getUserTweets = asyncHandler(async (req, res) => {
                 createdAt: -1
             }
         },
-        {
-            $lookup: {
-                from: "users",
-                localField: "owner",
-                foreignField: "_id",
-                as: "owner"
-            }
-        },
-        {
-            $unwind: "$owner"
-        },
-        {
-            $lookup: {
-                from: "likes",
-                localField: "_id",
-                foreignField: "tweet",
-                pipeline: [{ $match: { likedBy: req.user._id } }],
-                as: "myLike"
-            }
-        },
-        {
-            $addFields: { isLiked: { $gt: [{ $size: "$myLike" }, 0] } }
-        },
-        {
-            $project: {
-                "owner.username": 1,
-                "owner.avatar": 1,
-                content: 1,
-                createdAt: 1,
-                isLiked: 1
-            }
-        }
+        ...tweetDetails(req.user._id)
     ])
 
     console.log(publishedTweet)
@@ -85,6 +95,28 @@ const getUserTweets = asyncHandler(async (req, res) => {
         .status(200)
         .json(new ApiResponse(201, publishedTweet, "Tweets fetched Successfully"))
     // TODO: get user tweets
+})
+
+// The newest tweets from channels you subscribed to.
+// If you follow nobody, or they haven't tweeted, the newest from everyone else.
+const getLatestTweets = asyncHandler(async (req, res) => {
+    const latest = (filter) => Tweet.aggregate([
+        { $match: filter },
+        { $sort: { createdAt: -1 } },
+        { $limit: 5 },
+        ...tweetDetails(req.user._id)
+    ])
+
+    const channels = await Subscription.find({ subscriber: req.user._id }).distinct("channel")
+
+    let tweets = await latest({ owner: { $in: channels } })
+    if (tweets.length === 0) {
+        tweets = await latest({ owner: { $ne: req.user._id } })
+    }
+
+    return res
+        .status(200)
+        .json(new ApiResponse(200, tweets, "Latest tweets fetched Successfully"))
 })
 
 const updateTweet = asyncHandler(async (req, res) => {
@@ -150,6 +182,7 @@ const deleteTweet = asyncHandler(async (req, res) => {
 export {
     createTweet,
     getUserTweets,
+    getLatestTweets,
     updateTweet,
     deleteTweet
 }

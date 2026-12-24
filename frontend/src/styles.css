@@ -367,3 +367,6 @@ p { text-wrap: pretty; overflow-wrap: anywhere; }
     .library-lists .tile-meta { order: 3; flex: 1 1 100%; margin: 0; }
 }
 .settings-cover { height: clamp(120px, 15vw, 190px); }
+@media (max-width: 359px) {
+    .logo { padding: 0 16px; }
+}

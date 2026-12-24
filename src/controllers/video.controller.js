@@ -128,9 +128,14 @@ const getVideoById = asyncHandler(async (req, res) => {
         { $push: { watchHistory: { $each: [video._id], $position: 0, $slice: 200 } } }
     )
 
+    const [likesCount, myLike] = await Promise.all([
+        Like.countDocuments({ video: video._id }),
+        Like.exists({ video: video._id, likedBy: req.user._id })
+    ])
+
     return res
         .status(200)
-        .json(new ApiResponse(200, getVideo, "Video fetched Successfully"))
+        .json(new ApiResponse(200, { ...getVideo.toObject(), likesCount, isLiked: Boolean(myLike) }, "Video fetched Successfully"))
 
 })
 

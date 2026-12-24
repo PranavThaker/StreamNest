@@ -61,7 +61,7 @@ function EditForm({ video }) {
                     </div>
                 </section>
                 <section className="tile tint-white"><div className="row between">
-                    <span><strong className="lead">Who can see it</strong><br /><span className="hint">{isPublished ? "Everyone on VideoTube" : "Only you"}</span></span>
+                    <span><strong className="lead">Who can see it</strong><br /><span className="hint">{isPublished ? "Everyone on StreamNest" : "Only you"}</span></span>
                     <Switch label="Public" on={isPublished} busy={switching} onChange={publish} />
                 </div></section>
                 <section className="tile tint-white"><div className="row between">

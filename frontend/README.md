@@ -1,4 +1,4 @@
-# VideoTube frontend
+# StreamNest frontend
 
 React 19 with Vite. It covers every feature of the backend in the folder above.
 

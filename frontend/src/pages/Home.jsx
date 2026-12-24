@@ -9,7 +9,7 @@ import { Fan } from "../components/PlaylistTile"
 import { EmptyState, ErrorState, VideosLoading } from "../components/States"
 import { LikeButton } from "../components/Toggles"
 import { VideoTile } from "../components/VideoTile"
-import { count, duration, pickVideos, plural } from "../format"
+import { count, duration, pickVideos, plural, timeAgo } from "../format"
 import { useLoad, useTitle } from "../hooks"
 
 const STEP = 12
@@ -23,14 +23,16 @@ function search(videos, query) {
     })
 }
 
-// The newest tweet from anyone you follow.
-async function latestTweet(userId) {
-    const channels = await api.subscriptions(userId)
-    const lists = await Promise.all(channels.slice(0, 8).map(async (channel) => {
-        const [tweet] = await api.tweets(channel._id)
-        return tweet && { ...tweet, channel }
-    }))
-    return lists.filter(Boolean).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
+function TweetTile({ tweet }) {
+    return (
+        <section className="tile tint-butter">
+            <Link className="row plain-link" style={{ flexWrap: "nowrap" }} to={`/channel/${encodeURIComponent(tweet.owner.username)}?tab=tweets`}>
+                <Avatar user={tweet.owner} size={36} /><strong>{tweet.owner.fullname} tweeted {timeAgo(tweet.createdAt)}</strong>
+            </Link>
+            <p className="tweet-quote">{tweet.content}</p>
+            <div style={{ marginTop: "auto" }}><LikeButton kind="white" liked={tweet.isLiked} likes={tweet.likesCount} onToggle={() => api.toggleTweetLike(tweet._id)} /></div>
+        </section>
+    )
 }
 
 function LeadTile({ video, main }) {
@@ -84,7 +86,7 @@ export default function Home() {
     const { data: videos, error, loading, reload } = useLoad(api.videos)
     // These fill in small tiles. If one fails, the rest of the page still works.
     const stats = useLoad(api.stats).data
-    const tweet = useLoad(() => latestTweet(user._id), [user._id]).data
+    const tweets = useLoad(api.latestTweets).data // from channels you follow, or from everyone if you follow nobody
     const playlists = useLoad(() => api.playlists(user._id), [user._id]).data
 
     const [sort, setSort] = useState("Newest")
@@ -116,15 +118,7 @@ export default function Home() {
             </div>
             {videos.length > 2 && <ul className="grid">{videos.slice(2, 6).map((video) => <VideoTile key={video._id} video={video} />)}</ul>}
             <div className="lead-row">
-                {tweet && (
-                    <section className="tile tint-butter">
-                        <Link className="row plain-link" to={`/channel/${encodeURIComponent(tweet.channel.username)}?tab=tweets`}>
-                            <Avatar user={tweet.channel} size={36} /><strong>{tweet.channel.fullname} tweeted</strong>
-                        </Link>
-                        <p className="tweet-quote">{tweet.content}</p>
-                        <div style={{ marginTop: "auto" }}><LikeButton kind="white" liked={tweet.isLiked} onToggle={() => api.toggleTweetLike(tweet._id)} /></div>
-                    </section>
-                )}
+                {tweets?.slice(0, playlists && !playlist ? 2 : 1).map((tweet) => <TweetTile key={tweet._id} tweet={tweet} />)}
                 {playlist && (
                     <Link className="tile lead-main playlist-lead tilt tint-white" to={`/playlist/${playlist._id}`}>
                         <span className="stack" style={{ gap: 8 }}><span className="tile-heading">{playlist.name}</span><strong>Your playlist, {plural(playlist.items.length, "video")}</strong></span>

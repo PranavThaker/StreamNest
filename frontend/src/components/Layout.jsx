@@ -7,7 +7,7 @@ import Icon from "./Icon"
 import Menu from "./Menu"
 import { useToast } from "./Toast"
 
-export const Logo = () => <Link className="logo" to="/">VideoTube</Link>
+export const Logo = () => <Link className="logo" to="/">StreamNest</Link>
 
 const NAV = [["/", "Home"], ["/subscriptions", "Subscriptions"], ["/playlists", "Playlists"], ["/liked", "Liked"], ["/history", "History"]]
 

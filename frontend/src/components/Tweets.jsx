@@ -22,7 +22,7 @@ function Tweet({ tweet, tint, mine, onEdit, onDelete }) {
         <li className={`tile tweet tint-${tint}`}>
             <p>{tweet.content}</p>
             <div className="row">
-                <LikeButton kind="white" liked={tweet.isLiked} onToggle={() => api.toggleTweetLike(tweet._id)} />
+                <LikeButton kind="white" liked={tweet.isLiked} likes={tweet.likesCount} onToggle={() => api.toggleTweetLike(tweet._id)} />
                 {mine && <Button kind="clear" onClick={() => setEditing(true)}>Edit</Button>}
                 {mine && <Button kind="clear" onClick={onDelete}>Delete</Button>}
                 <span className="push">{timeAgo(tweet.createdAt)}</span>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 
 export function useTitle(title) {
     useEffect(() => {
-        document.title = title ? `${title} | VideoTube` : "VideoTube"
+        document.title = title ? `${title} | StreamNest` : "StreamNest"
     }, [title])
 }
 

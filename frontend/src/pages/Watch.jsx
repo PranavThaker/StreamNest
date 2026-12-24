@@ -36,8 +36,7 @@ function WatchVideo({ videoId }) {
     const { user } = useAuth()
     const { data, error, loading, reload } = useLoad(async () => {
         const video = await api.video(videoId)
-        const [channel, liked] = await Promise.all([api.channel(video.owner.username), api.likedVideos()])
-        return { video, channel, isLiked: liked.some((v) => v._id === videoId) }
+        return { video, channel: await api.channel(video.owner.username) }
     }, [videoId])
     const [change, setChange] = useState(0) // +1 or -1 after you subscribe or unsubscribe here
     useTitle(data?.video.title ?? "Watch")
@@ -45,7 +44,7 @@ function WatchVideo({ videoId }) {
     if (loading) return <RowsLoading />
     if (error) return <ErrorState error={error} onRetry={reload} />
 
-    const { video, channel, isLiked } = data
+    const { video, channel } = data
     const mine = channel._id === user._id
     return (
         <div className="watch">
@@ -60,7 +59,7 @@ function WatchVideo({ videoId }) {
                     </ChannelTile>
                     <div className="tile action-tile tint-white">
                         <div className="row">
-                            <LikeButton liked={isLiked} onToggle={() => api.toggleVideoLike(video._id)} />
+                            <LikeButton liked={video.isLiked} likes={video.likesCount} onToggle={() => api.toggleVideoLike(video._id)} />
                             <SaveMenu videoId={video._id} />
                         </div>
                     </div>

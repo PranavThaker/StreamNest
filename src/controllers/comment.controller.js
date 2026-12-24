@@ -39,18 +39,21 @@ const getVideoComments = asyncHandler(async (req, res) => {
                     from: "likes",
                     localField: "_id",
                     foreignField: "comment",
-                    pipeline: [{ $match: { likedBy: req.user._id } }],
-                    as: "myLike"
+                    as: "likes"
                 }
             },
             {
-                $addFields: { isLiked: { $gt: [{ $size: "$myLike" }, 0] } }
+                $addFields: {
+                    likesCount: { $size: "$likes" },
+                    isLiked: { $in: [req.user._id, "$likes.likedBy"] }
+                }
             },
             {
                 $project: {
                     content: 1,
                     createdAt: 1,
                     isLiked: 1,
+                    likesCount: 1,
                     "owner.username": 1,
                     "owner.avatar": 1,
                 }

@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { api } from "../api"
+import { count } from "../format"
 import { Button } from "./Button"
 import { useToast } from "./Toast"
 
@@ -26,11 +27,13 @@ function useToggle(initial, action) {
     return [on, toggle]
 }
 
-export function LikeButton({ liked, onToggle, kind = "soft", small }) {
+export function LikeButton({ liked, likes = 0, onToggle, kind = "soft", small }) {
     const [on, toggle] = useToggle(liked, onToggle)
+    // Everyone else's likes, plus yours as it is right now.
+    const total = Math.max(0, likes - (liked ? 1 : 0)) + (on ? 1 : 0)
     return (
         <Button kind={on ? "ink" : kind} icon="heart" iconFilled={on} className={small ? "btn-small" : ""} aria-pressed={on} onClick={toggle}>
-            {on ? "Liked" : "Like"}
+            {on ? "Liked" : "Like"}{total > 0 && ` ${count(total)}`}
         </Button>
     )
 }

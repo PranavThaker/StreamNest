@@ -60,7 +60,7 @@ function Comment({ comment, mine, onEdit, onDelete }) {
                 <span><Link className="comment-by" to={channelPath(comment.owner)}>@{comment.owner.username}</Link> <span className="hint">{timeAgo(comment.createdAt)}</span></span>
                 <p>{comment.content}</p>
                 <div className="row">
-                    <LikeButton small liked={comment.isLiked} onToggle={() => api.toggleCommentLike(comment._id)} />
+                    <LikeButton small liked={comment.isLiked} likes={comment.likesCount} onToggle={() => api.toggleCommentLike(comment._id)} />
                     {mine && <Button kind="soft" className="btn-small" onClick={() => setEditing(true)}>Edit</Button>}
                     {mine && <Button kind="soft" className="btn-small" onClick={onDelete}>Delete</Button>}
                 </div>
