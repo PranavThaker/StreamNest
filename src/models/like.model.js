@@ -1,4 +1,4 @@
-import mongoose, {Schema} from "mongoose";
+import mongoose, { Schema } from "mongoose";
 
 
 const likeSchema = new Schema({
@@ -18,7 +18,14 @@ const likeSchema = new Schema({
         type: Schema.Types.ObjectId,
         ref: "User"
     },
-    
-}, {timestamps: true})
+
+}, { timestamps: true })
+
+for (const field of ["video", "comment", "tweet"]) {
+    likeSchema.index(
+        { likedBy: 1, [field]: 1 },
+        { unique: true, partialFilterExpression: { [field]: { $exists: true } } }
+    )
+}
 
 export const Like = mongoose.model("Like", likeSchema)

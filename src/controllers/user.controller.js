@@ -4,6 +4,7 @@ import { deleteOnCloudinary, uploadOnCloudinary } from "../utils/cloudinary.js"
 import { ApiError } from "../utils/ApiError.js"
 import { ApiResponse } from "../utils/ApiResponse.js"
 import jwt, { decode } from "jsonwebtoken"
+import mongoose from "mongoose"
 
 const generateAccessAndRefreshTokens = async (userId) => {
     try {
@@ -49,9 +50,14 @@ const registerUser = asyncHandler(async (req, res) => {
 
 
     if (
-        [fullname, email, username, password].some((field) => field?.trim() === "")) {
+        [fullname, email, username, password].some((field) => !field?.trim())) {
         throw new ApiError(400, "All fields are compulsory")
     }
+
+    if (password.trim().length < 8) {
+        throw new ApiError(400, "Password must be at least 8 characters")
+    }
+
 
     const existedUser = await User.findOne({
         $or: [{ username }, { email }]
@@ -64,8 +70,8 @@ const registerUser = asyncHandler(async (req, res) => {
 
     // console.log(req.files);
 
-    const avatarLocalPath = req.files?.avatar[0]?.path
-    const coverImageLocalPath = req.files?.coverImage[0]?.path;
+    const avatarLocalPath = req.files?.avatar?.[0]?.path
+    const coverImageLocalPath = req.files?.coverImage?.[0]?.path
 
     if (!avatarLocalPath) {
         throw new ApiError(400, "Avatar file is required")
@@ -132,11 +138,14 @@ const loginUser = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Username or password is required")
     }
 
+
     const user = await User.findOne({ $or: [{ username }, { email }] })
 
     if (!user) {
         throw new ApiError(404, "User does not exist");
     }
+
+    if (!password) throw new ApiError(400, "Password is requried")
 
     const isPasswordValid = await user.isPasswordCorrect(password)
 
@@ -170,8 +179,8 @@ const logoutUser = asyncHandler(async (req, res) => {
     console.log("Fourth Step");
 
     await User.findByIdAndUpdate(req.user._id, {
-        $set: {
-            refreshToken: undefined
+        $unset: {
+            refreshToken: 1
         }
     }
         ,
@@ -222,16 +231,16 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
             secure: true,
         }
 
-        const { accessToken, newRefreshToken } = await generateAccessAndRefreshTokens(user._id)
+        const { accessToken, refreshToken } = await generateAccessAndRefreshTokens(user._id)
 
         return res
             .status(200)
-            .cookie("accessToken", accessToken)
-            .cookie("refreshToken", newRefreshToken)
+            .cookie("accessToken", accessToken, options)
+            .cookie("refreshToken", refreshToken, options)
             .json(
                 new ApiResponse(
                     200,
-                    { accessToken, newRefreshToken }, "Access Token refreshed "
+                    { accessToken, refreshToken }, "Access Token refreshed "
                 )
             )
     } catch (error) {
@@ -242,6 +251,10 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
 
 const changeCurrentPassword = asyncHandler(async (req, res) => {
     const { oldPassword, newPassword } = req.body
+
+    if (!oldPassword || !newPassword || newPassword.trim().length < 8) {
+        throw new ApiError(400, "New password must be at least 8 characters")
+    }
 
     const user = await User.findById(req.user?._id)
 
@@ -284,7 +297,7 @@ const updateAccountDetails = asyncHandler(async (req, res) => {
             }
         },
         { new: true } // Gives updated info
-    ).select("-password")
+    ).select("-password -refreshToken")
 
     return res
         .status(200)
@@ -301,7 +314,7 @@ const updateUserAvatar = asyncHandler(async (req, res) => {
     }
     const avatar = await uploadOnCloudinary(avatarLocalPath)
 
-    if (!avatar.url) {
+    if (!avatar?.url) {
         throw new ApiError(400, "Error while uploading on Avatar")
     }
 
@@ -325,7 +338,7 @@ const updateUserAvatar = asyncHandler(async (req, res) => {
             }
         },
         { new: true }
-    ).select("-password")
+    ).select("-password -refreshToken")
 
     return res
         .status(200)
@@ -344,7 +357,7 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
     }
 
     const coverImage = await uploadOnCloudinary(coverImageLocalPath)
-    if (!coverImage.url) {
+    if (!coverImage?.url) {
         throw new ApiError(400, "Error while uploading Cover Image")
     }
 
@@ -365,7 +378,7 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
             }
         },
         { new: true }
-    ).select("-password")
+    ).select("-password -refreshToken")
 
     return res
         .status(200)
@@ -429,7 +442,6 @@ const getUserChannelProfile = asyncHandler(async (req, res) => {
                     isSubscribed: 1,
                     avatar: 1,
                     coverImage: 1,
-                    email: 1,
                 }
             }
 
@@ -487,6 +499,9 @@ const getWatchHistory = asyncHandler(async (req, res) => {
             }
         }
     ])
+
+    const order = req.user.watchHistory.map(String)
+    const history = user[0].watchHistory.sort((a, b) => order.indexOf(String(a._id)) - order.indexOf(String(b._id)))
 
     return res
         .status(200)

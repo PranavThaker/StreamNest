@@ -1,6 +1,9 @@
 import mongoose, { isValidObjectId } from "mongoose"
 import { Video } from "../models/video.model.js"
 import { User } from "../models/user.model.js"
+import { Comment } from "../models/comment.model.js"
+import { Like } from "../models/like.model.js"
+import { Playlist } from "../models/playlist.model.js"
 import { ApiError } from "../utils/ApiError.js"
 import { ApiResponse } from "../utils/ApiResponse.js"
 import { asyncHandler } from "../utils/asyncHandler.js"
@@ -10,9 +13,12 @@ import { deleteOnCloudinary, uploadOnCloudinary } from "../utils/cloudinary.js"
 const publishAVideo = asyncHandler(async (req, res) => {
     const { title, description } = req.body
 
+    if (!title?.trim() || !description?.trim()) {
+        throw new ApiError(400, "Title and description are required")
+    }
 
-    const videoLocalPath = req.files?.videoFile[0]?.path
-    const thumbnailLocalPath = req.files?.thumbnail[0]?.path
+    const videoLocalPath = req.files?.videoFile?.[0]?.path
+    const thumbnailLocalPath = req.files?.thumbnail?.[0]?.path
 
     if (!videoLocalPath || !thumbnailLocalPath) {
         throw new ApiError(400, "All file is required")
@@ -70,45 +76,21 @@ const updateVideo = asyncHandler(async (req, res) => {
 
 
     const { title, description } = req.body
+    const updates = {}
+    if (title?.trim()) updates.title = title
+    if (description?.trim()) updates.description = description
 
-    const thumbnailLocalPath = req.file?.path
-
-    if (!thumbnailLocalPath || !title || !description) {
-        throw new ApiError(400, "All fields are  required")
+    if (req.file?.path) {
+        const thumbnail = await uploadOnCloudinary(req.file.path)
+        if (!thumbnail) throw new ApiError(500, "Error while uploading thumbnail")
+        updates.thumbnail = { url: thumbnail.url, public_id: thumbnail.public_id }
     }
 
-    const thumbnailUpload = await uploadOnCloudinary(thumbnailLocalPath)
-    if (!thumbnailUpload.url) {
-        throw new ApiError(400, "Error while uploading file ")
-    }
+    if (Object.keys(updates).length === 0) throw new ApiError(400, "Nothing to update")
 
+    const video = await Video.findByIdAndUpdate(videoId, { $set: updates }, { returnDocument: "after" })
 
-    const prevImageUrl = prevImage?.thumbnail.public_id
-    if (!prevImageUrl) {
-        throw new ApiError(400, "Error in fetching old image public ID")
-    }
-
-    const prevDelete = await deleteOnCloudinary(prevImageUrl);
-    if (!prevDelete) {
-        throw new ApiError(400, "Error in deleting from cloudinary")
-    }
-
-    const video = await Video.findByIdAndUpdate(
-        videoId,
-        {
-            $set: {
-                title,
-                description,
-                thumbnail: {
-                    url: thumbnailUpload.url,
-                    public_id: thumbnailUpload.public_id
-                },
-
-            }
-        }, {
-        new: true
-    }
-    )
+    if (updates.thumbnail) await deleteOnCloudinary(prevImage.thumbnail.public_id)
 
     return res
         .status(200)
@@ -123,15 +105,28 @@ const getVideoById = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Video ID is required")
     }
 
+    const video = await Video.findById(videoId)
+
+    if (!video || (!video.isPublished && !req.user._id.equals(video.owner))) {
+        throw new ApiError(404, "Video not found")
+    }
+
     const getVideo = await Video.findByIdAndUpdate(videoId, {
         $inc: {
             views: 1,
         }
-    }, { new: true });
+    }, { returnDocument: "after", timestamps: false }).populate("owner", "username fullname avatar");
+
+
 
     if (!getVideo) {
         throw new ApiError(400, "Invalid Video ID")
     }
+    await User.updateOne({ _id: req.user._id }, { $pull: { watchHistory: video._id } })
+    await User.updateOne(
+        { _id: req.user._id },
+        { $push: { watchHistory: { $each: [video._id], $position: 0, $slice: 200 } } }
+    )
 
     return res
         .status(200)
@@ -167,6 +162,11 @@ const deleteVideo = asyncHandler(async (req, res) => {
     }
     await video.deleteOne();
 
+    const commentIds = await Comment.find({ video: videoId }).distinct("_id")
+    await Like.deleteMany({ $or: [{ video: videoId }, { comment: { $in: commentIds } }] })
+    await Comment.deleteMany({ video: videoId })
+    await Playlist.updateMany({ videos: videoId }, { $pull: { videos: videoId } })
+    await User.updateMany({ watchHistory: videoId }, { $pull: { watchHistory: videoId } })
 
     return res
         .status(200)
@@ -213,7 +213,7 @@ const getAllVideos = asyncHandler(async (req, res) => {
 
     const videos = await Video.find({ isPublished: true }).populate("owner", "username fullname avatar").sort({ createdAt: -1 })
 
-    if (!videos.length === 0) {
+    if (videos.length == 0) {
         return res
             .status(200)
             .json(new ApiResponse(200, videos, "No Videos to display"))

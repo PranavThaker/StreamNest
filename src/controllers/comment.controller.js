@@ -1,5 +1,6 @@
 import mongoose from "mongoose"
 import { Comment } from "../models/comment.model.js"
+import { Video } from "../models/video.model.js"
 import { ApiError } from "../utils/ApiError.js"
 import { ApiResponse } from "../utils/ApiResponse.js"
 import { asyncHandler } from "../utils/asyncHandler.js"
@@ -65,6 +66,8 @@ const addComment = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Comment can't be empty")
     }
 
+    if (!(await Video.exists({ _id: req.params.videoId }))) throw new ApiError(404, "Video not found")
+
     const comment = await Comment.create({
         content: message,
         owner: req.user._id,
@@ -79,7 +82,7 @@ const addComment = asyncHandler(async (req, res) => {
 
     return res
         .status(201)
-        .json(200, postedComment, "Comment Posted Successfully")
+        .json(new ApiResponse(201, postedComment, "Comment posted Successfully"))
 
 })
 
@@ -89,11 +92,13 @@ const updateComment = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Comment ID is required")
     }
 
+    if (!req.body.content?.trim()) throw new ApiError(400, "Content can't be empty")
+
     const getComment = await Comment.findById(req.params.commentId)
     if (!getComment) {
         throw new ApiError(404, "Comment does not exist ")
     }
-    
+
     if (req.user._id.equals(getComment.owner)) {
         const updatedComment = await Comment.findByIdAndUpdate(
             req.params.commentId,
@@ -108,7 +113,7 @@ const updateComment = asyncHandler(async (req, res) => {
         );
         return res
             .status(200)
-            .json(new ApiResponse(201, updateComment, "Comment updated Successfully"))
+            .json(new ApiResponse(201, updatedComment, "Comment updated Successfully"))
     }
     else {
         throw new ApiError(400, "Unauthorized to make changes")

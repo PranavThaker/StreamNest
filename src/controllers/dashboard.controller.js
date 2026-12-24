@@ -24,19 +24,6 @@ const getChannelStats = asyncHandler(async (req, res) => {
         },
         {
             $lookup: {
-                from: "subscriptions",
-                pipeline: [
-                    {
-                        $match: {
-                            channel: new mongoose.Types.ObjectId(req.user._id)
-                        }
-                    }
-                ],
-                as: "subscribers"
-            }
-        },
-        {
-            $lookup: {
                 from: "likes",
                 let: {
                     videoIds: "$videoIds"
@@ -58,9 +45,6 @@ const getChannelStats = asyncHandler(async (req, res) => {
                 _id: 0,
                 totalViews: 1,
                 totalVideos: 1,
-                totalSubscribers: {
-                    $size: "$subscribers"
-                },
                 totalLikes: {
                     $size: "$likes"
                 }
@@ -68,9 +52,12 @@ const getChannelStats = asyncHandler(async (req, res) => {
         }
     ])
 
+    const totalSubscribers = await Subscription.countDocuments({ channel: req.user._id })
+    const result = { totalVideos: 0, totalViews: 0, totalLikes: 0, ...stats[0], totalSubscribers }
+
     return res
         .status(200)
-        .json(new ApiResponse(200, stats[0], "Details Fetched Successfully"))
+        .json(new ApiResponse(200, result, "Details Fetched Successfully"))
 
     // TODO: Get the channel stats like total video views, total subscribers, total videos, total likes etc.
 })

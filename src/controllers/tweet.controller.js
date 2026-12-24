@@ -79,6 +79,8 @@ const updateTweet = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Tweet ID is required")
     }
 
+    if (!req.body.content?.trim()) throw new ApiError(400, "Content can't be empty")
+
     const findTweet = await Tweet.findById(req.params.tweetId);
 
     if (!findTweet) {
@@ -91,21 +93,15 @@ const updateTweet = asyncHandler(async (req, res) => {
 
     const updatedContent = req.body.content
 
-    const updateTweet = await Tweet.updateOne({ _id: req.params.tweetId }, {
-        $set: {
-            content: updatedContent
-        }
-    }, { new: true })
-
-    if (!updateTweet) {
-        throw new ApiError(400, "Something went wrong while updating the tweet")
-    }
+    const updateTweet = await Tweet.findByIdAndUpdate(
+        req.params.tweetId,
+        { $set: { content: updatedContent } },
+        { returnDocument: "after" }
+    )
 
     return res
         .status(200)
-        .json(new ApiResponse(201, updateTweet, "Tweet Updated Successfully"))
-
-    //TODO: update tweet
+        .json(new ApiResponse(200, updateTweet, "Tweet updated Successfully"))
 })
 
 const deleteTweet = asyncHandler(async (req, res) => {

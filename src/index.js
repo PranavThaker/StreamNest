@@ -12,10 +12,14 @@ connectDB()
             console.log("Error : ", error);
             process.exit(1);
         })
-        app.listen(process.env.PORT || 8000, () => {
-            console.log(`Server is running at port : ${process.env.PORT}`);
-
-        });
+        const port = process.env.PORT || 8000
+        app.listen(port, (error) => {
+            if (error) {
+                console.error("Server failed to start:", error)
+                process.exit(1)
+            }
+            console.log(`Server is running at port: ${port}`)
+        })
     })
     .catch((err) => {
         console.log("MONGODB connection failed ", err);

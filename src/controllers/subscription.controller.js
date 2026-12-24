@@ -19,6 +19,8 @@ const toggleSubscription = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Invalid Channel ID")
     }
 
+    if (req.user._id.equals(channelId)) throw new ApiError(400, "You can't subscribe to yourself")
+
     const isSubscriber = await Subscription.findOne({
         subscriber: req.user._id,
         channel: channelId
@@ -78,15 +80,10 @@ const getUserChannelSubscribers = asyncHandler(async (req, res) => {
                     _id: 0,
                     fullname: "$subscribers.fullname",
                     username: "$subscribers.username",
-                    email: "$subscribers.email"
                 }
             }
         ]
     )
-
-    if (findChannel.length === 0) {
-        throw new ApiError("Invalid Channel ID")
-    }
 
     return res
         .status(200)
@@ -124,16 +121,11 @@ const getSubscribedChannels = asyncHandler(async (req, res) => {
                 _id: 0,
                 username: "$channels.username",
                 fullname: "$channels.fullname",
-                email: "$channels.email"
             }
         }
     ])
 
     const getUsername = await User.findById(subscriberId).select("username fullname")
-
-    if (findChannels.length === 0) {
-        throw new ApiError(400, "No Channels Subscribed")
-    }
 
     return res
         .status(200)

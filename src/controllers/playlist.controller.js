@@ -95,6 +95,13 @@ const addVideoToPlaylist = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Unable to find Playlist")
     }
 
+    if (!req.user._id.equals(findPlaylist.owner)) {
+        throw new ApiError(403, "You can only change your own playlist")
+    }
+
+
+
+
     if (findPlaylist.videos.some(id => id.equals(videoId))) {
         return res
             .status(200)
@@ -129,6 +136,10 @@ const removeVideoFromPlaylist = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Unable to find Playlist")
     }
 
+    if (!req.user._id.equals(findPlaylist.owner)) {
+        throw new ApiError(403, "You can only change your own playlist")
+    }
+
     if (findPlaylist.videos.some(id => id.equals(videoId))) {
         const updatedPlaylist = await Playlist.findByIdAndUpdate(playlistId, {
             $pull: {
@@ -136,12 +147,12 @@ const removeVideoFromPlaylist = asyncHandler(async (req, res) => {
             }
         }, { new: true })
 
-        if (updatePlaylist.modifiedCount === 0) {
-            throw new ApiError(500, "Error in deleting video")
+        if (!updatedPlaylist) {
+            throw new ApiError(500, "Error while removing video from playlist")
         }
         return res
             .status(200)
-            .json(new ApiResponse(200, updatePlaylist, "Video Removed Successfully"))
+            .json(new ApiResponse(200, updatedPlaylist, "Video Removed Successfully"))
 
     }
     else {
@@ -205,13 +216,13 @@ const updatePlaylist = asyncHandler(async (req, res) => {
         }
     }, { new: true })
 
-    if (!updatePlaylist) {
+    if (!updatedPlaylist) {
         throw new ApiError(500, "Something went wrong while updating playlist")
     }
     else {
         return res
             .status(200)
-            .json(new ApiResponse(200, updatePlaylist, "Playlist Updated Successfully"))
+            .json(new ApiResponse(200, updatedPlaylist, "Playlist Updated Successfully"))
     }
 
 })
