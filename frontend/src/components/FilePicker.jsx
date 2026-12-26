@@ -2,7 +2,7 @@ import { useState } from "react"
 import Icon from "./Icon"
 import { useToast } from "./Toast"
 
-export const MAX_BYTES = 100 * 1024 * 1024 // the same limit as the backend
+const MAX_BYTES = 100 * 1024 * 1024 // the same limit as the backend
 
 // Checks the type here too, because a dropped file skips the input's `accept` list.
 function useFileInput(kind, onPick) {

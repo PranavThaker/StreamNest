@@ -1,11 +1,9 @@
-import mongoose, { isValidObjectId } from "mongoose"
 import { Playlist } from "../models/playlist.model.js"
 import { ApiError } from "../utils/ApiError.js"
 import { ApiResponse } from "../utils/ApiResponse.js"
 import { asyncHandler } from "../utils/asyncHandler.js"
 import { User } from "../models/user.model.js"
 import { Video } from "../models/video.model.js"
-
 
 const createPlaylist = asyncHandler(async (req, res) => {
     const { name, description } = req.body
@@ -20,10 +18,6 @@ const createPlaylist = asyncHandler(async (req, res) => {
         owner: req.user._id
     })
 
-    if (!makePlaylist) {
-        throw new ApiError(400, "Error while making Playlist")
-    }
-
     return res
         .status(200)
         .json(new ApiResponse(201, makePlaylist, "Playlist created Successfully"))
@@ -32,10 +26,6 @@ const createPlaylist = asyncHandler(async (req, res) => {
 const getUserPlaylists = asyncHandler(async (req, res) => {
     const { userId } = req.params
 
-    if (!userId) {
-        throw new ApiError(400, "User ID is required")
-    }
-
     const findUser = await User.findById(userId);
     if (!findUser) {
         throw new ApiError(400, "Unable to find user")
@@ -43,45 +33,27 @@ const getUserPlaylists = asyncHandler(async (req, res) => {
 
     const getPlaylist = await Playlist.find({ owner: userId });
 
-    if (!getPlaylist) {
-        return res
-            .status(200)
-            .json(new ApiResponse(201, [], "No playlist created"))
-    }
-    else {
-        return res
-            .status(200)
-            .json(new ApiResponse(201, getPlaylist, "Playlists fetched Successfully"))
-    }
-    //TODO: get user playlists
+    return res
+        .status(200)
+        .json(new ApiResponse(201, getPlaylist, "Playlists fetched Successfully"))
 })
 
 const getPlaylistById = asyncHandler(async (req, res) => {
     const { playlistId } = req.params
-
-    if (!playlistId) {
-        throw new ApiError(400, "Playlist ID is required")
-    }
 
     const findPlaylist = await Playlist.findById(playlistId)
 
     if (!findPlaylist) {
         throw new ApiError(400, "Cannot find Playlist ")
     }
-    else {
-        return res
-            .status(200)
-            .json(new ApiResponse(200, findPlaylist, "Playlist fetched Successfully"))
-    }
-    //TODO: get playlist by id
+
+    return res
+        .status(200)
+        .json(new ApiResponse(200, findPlaylist, "Playlist fetched Successfully"))
 })
 
 const addVideoToPlaylist = asyncHandler(async (req, res) => {
     const { playlistId, videoId } = req.params
-
-    if (!playlistId || !videoId) {
-        throw new ApiError(400, "All fields are required")
-    }
 
     const findVideo = await Video.findById(videoId);
 
@@ -99,9 +71,6 @@ const addVideoToPlaylist = asyncHandler(async (req, res) => {
         throw new ApiError(403, "You can only change your own playlist")
     }
 
-
-
-
     if (findPlaylist.videos.some(id => id.equals(videoId))) {
         return res
             .status(200)
@@ -114,10 +83,6 @@ const addVideoToPlaylist = asyncHandler(async (req, res) => {
         }
     }, { new: true })
 
-    if (!updatePlaylist) {
-        throw new ApiError(500, "Error in adding video to playlist")
-    }
-
     return res
         .status(200)
         .json(new ApiResponse(200, updatePlaylist, "Video Added Successfully"))
@@ -125,10 +90,6 @@ const addVideoToPlaylist = asyncHandler(async (req, res) => {
 
 const removeVideoFromPlaylist = asyncHandler(async (req, res) => {
     const { playlistId, videoId } = req.params
-
-    if (!playlistId || !videoId) {
-        throw new ApiError(400, "All fields are required")
-    }
 
     const findPlaylist = await Playlist.findById(playlistId)
 
@@ -147,9 +108,6 @@ const removeVideoFromPlaylist = asyncHandler(async (req, res) => {
             }
         }, { new: true })
 
-        if (!updatedPlaylist) {
-            throw new ApiError(500, "Error while removing video from playlist")
-        }
         return res
             .status(200)
             .json(new ApiResponse(200, updatedPlaylist, "Video Removed Successfully"))
@@ -158,17 +116,11 @@ const removeVideoFromPlaylist = asyncHandler(async (req, res) => {
     else {
         throw new ApiError(500, "Unable to find video in playlist")
     }
-    // TODO: remove video from playlist
 
 })
 
 const deletePlaylist = asyncHandler(async (req, res) => {
     const { playlistId } = req.params
-    // TODO: delete playlist
-
-    if (!playlistId) {
-        throw new ApiError(400, "Playlist ID is required")
-    }
 
     const findPlaylist = await Playlist.findById(playlistId);
 
@@ -180,22 +132,18 @@ const deletePlaylist = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Unauthorized")
     }
 
-    const deletePlaylist = await Playlist.deleteOne({ _id: playlistId })
+    await Playlist.deleteOne({ _id: playlistId })
 
-    if (deletePlaylist) {
-        return res
-            .status(200)
-            .json(new ApiResponse(200, findPlaylist, "Playlist Deleted Successfully"))
-    }
-    throw new ApiError(500, "Something went wrong while deleting playlist")
+    return res
+        .status(200)
+        .json(new ApiResponse(200, findPlaylist, "Playlist Deleted Successfully"))
 })
 
 const updatePlaylist = asyncHandler(async (req, res) => {
     const { playlistId } = req.params
     const { name, description } = req.body
-    //TODO: update playlist
 
-    if (!name || !description || !playlistId) {
+    if (!name || !description) {
         throw new ApiError(400, "All fields are required")
     }
 
@@ -216,15 +164,9 @@ const updatePlaylist = asyncHandler(async (req, res) => {
         }
     }, { new: true })
 
-    if (!updatedPlaylist) {
-        throw new ApiError(500, "Something went wrong while updating playlist")
-    }
-    else {
-        return res
-            .status(200)
-            .json(new ApiResponse(200, updatedPlaylist, "Playlist Updated Successfully"))
-    }
-
+    return res
+        .status(200)
+        .json(new ApiResponse(200, updatedPlaylist, "Playlist Updated Successfully"))
 })
 
 export {

@@ -1,7 +1,6 @@
-import mongoose, { isValidObjectId } from "mongoose"
+import mongoose from "mongoose"
 import { Tweet } from "../models/tweet.model.js"
 import { Subscription } from "../models/subscription.model.js"
-import { User } from "../models/user.model.js"
 import { ApiError } from "../utils/ApiError.js"
 import { ApiResponse } from "../utils/ApiResponse.js"
 import { asyncHandler } from "../utils/asyncHandler.js"
@@ -59,10 +58,6 @@ const createTweet = asyncHandler(async (req, res) => {
         owner: req.user._id,
     })
 
-    if (!publishTweet) {
-        throw new ApiError(400, "Error while publishing tweet")
-    }
-
     return res
         .status(200)
         .json(new ApiResponse(201, publishTweet, "Tweet published Successfully"))
@@ -70,10 +65,6 @@ const createTweet = asyncHandler(async (req, res) => {
 })
 
 const getUserTweets = asyncHandler(async (req, res) => {
-
-    if (!req.params.userId) {
-        throw new ApiError(400, "User Id is required")
-    }
 
     const publishedTweet = await Tweet.aggregate([
         {
@@ -89,12 +80,9 @@ const getUserTweets = asyncHandler(async (req, res) => {
         ...tweetDetails(req.user._id)
     ])
 
-    console.log(publishedTweet)
-
     return res
         .status(200)
         .json(new ApiResponse(201, publishedTweet, "Tweets fetched Successfully"))
-    // TODO: get user tweets
 })
 
 // The newest tweets from channels you subscribed to.
@@ -120,10 +108,6 @@ const getLatestTweets = asyncHandler(async (req, res) => {
 })
 
 const updateTweet = asyncHandler(async (req, res) => {
-
-    if (!req.params.tweetId) {
-        throw new ApiError(400, "Tweet ID is required")
-    }
 
     if (!req.body.content?.trim()) throw new ApiError(400, "Content can't be empty")
 
@@ -152,10 +136,6 @@ const updateTweet = asyncHandler(async (req, res) => {
 
 const deleteTweet = asyncHandler(async (req, res) => {
 
-    if (!req.params.tweetId) {
-        throw new ApiError(400, "Tweet ID is required")
-    }
-
     const findTweet = await Tweet.findById(req.params.tweetId);
 
     if (!findTweet) {
@@ -168,15 +148,10 @@ const deleteTweet = asyncHandler(async (req, res) => {
 
     const deleteTweet = await Tweet.deleteOne({ _id: req.params.tweetId });
 
-    if (!deleteTweet) {
-        throw new ApiError(400, "Unable to delete tweet")
-    }
-
     return res
         .status(200)
         .json(new ApiResponse(201, deleteTweet, "Tweet Deleted Successfully"))
 
-    //TODO: delete tweet
 })
 
 export {

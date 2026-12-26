@@ -1,4 +1,3 @@
-import mongoose, { isValidObjectId } from "mongoose"
 import { Video } from "../models/video.model.js"
 import { User } from "../models/user.model.js"
 import { Comment } from "../models/comment.model.js"
@@ -8,7 +7,6 @@ import { ApiError } from "../utils/ApiError.js"
 import { ApiResponse } from "../utils/ApiResponse.js"
 import { asyncHandler } from "../utils/asyncHandler.js"
 import { deleteOnCloudinary, uploadOnCloudinary } from "../utils/cloudinary.js"
-
 
 const publishAVideo = asyncHandler(async (req, res) => {
     const { title, description } = req.body
@@ -45,24 +43,14 @@ const publishAVideo = asyncHandler(async (req, res) => {
         duration: videoUpload.duration,
         owner: req.user._id
     })
-
-    const videoResult = await Video.findById(video._id)
-
-    if (!videoResult) {
-        throw new ApiError(500, "Error while uploading video for user")
-    }
-    console.log("Final Step")
     return res
         .status(201)
-        .json(new ApiResponse(200, videoResult, "Video Successfully Uploaded"))
+        .json(new ApiResponse(200, video, "Video Successfully Uploaded"))
 
 })
 
 const updateVideo = asyncHandler(async (req, res) => {
     const { videoId } = req.params
-    if (!videoId) {
-        throw new ApiError(400, "Video Id is required")
-    }
 
     const updatingUser = req.user._id;
     const prevImage = await Video.findById(videoId)
@@ -73,7 +61,6 @@ const updateVideo = asyncHandler(async (req, res) => {
     if (!prevImage.owner.equals(updatingUser)) {
         throw new ApiError(400, "Unauthorized to make changes")
     }
-
 
     const { title, description } = req.body
     const updates = {}
@@ -101,10 +88,6 @@ const updateVideo = asyncHandler(async (req, res) => {
 const getVideoById = asyncHandler(async (req, res) => {
     const { videoId } = req.params
 
-    if (!videoId) {
-        throw new ApiError(400, "Video ID is required")
-    }
-
     const video = await Video.findById(videoId)
 
     if (!video || (!video.isPublished && !req.user._id.equals(video.owner))) {
@@ -117,11 +100,6 @@ const getVideoById = asyncHandler(async (req, res) => {
         }
     }, { returnDocument: "after", timestamps: false }).populate("owner", "username fullname avatar");
 
-
-
-    if (!getVideo) {
-        throw new ApiError(400, "Invalid Video ID")
-    }
     await User.updateOne({ _id: req.user._id }, { $pull: { watchHistory: video._id } })
     await User.updateOne(
         { _id: req.user._id },
@@ -142,10 +120,6 @@ const getVideoById = asyncHandler(async (req, res) => {
 const deleteVideo = asyncHandler(async (req, res) => {
     const { videoId } = req.params
 
-    if (!videoId) {
-        throw new ApiError(400, "Video ID is required")
-    }
-
     const video = await Video.findById(videoId);
 
     if (!video) {
@@ -157,8 +131,6 @@ const deleteVideo = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Unauthorized to delete")
     }
 
-    console.log(video.videoFile.public_id)
-    console.log(video.thumbnail.public_id)
     const deleteVideoCloudinary = await deleteOnCloudinary(video.videoFile.public_id, "video")
     const deletePhotoCloudinary = await deleteOnCloudinary(video.thumbnail.public_id)
 
@@ -182,10 +154,6 @@ const deleteVideo = asyncHandler(async (req, res) => {
 const togglePublishStatus = asyncHandler(async (req, res) => {
     const { videoId } = req.params
 
-    if (!videoId) {
-        throw new ApiError(400, "Video ID is required");
-    }
-
     const getVideo = await Video.findById(videoId);
 
     if (!getVideo) {
@@ -196,16 +164,11 @@ const togglePublishStatus = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Unauthorized to make changes")
     }
 
-    console.log(getVideo)
     const updatedVideoStatus = await Video.findByIdAndUpdate(videoId, {
         $set: {
             isPublished: !getVideo.isPublished
         }
     }, { new: true })
-
-    if (!updatedVideoStatus) {
-        throw new ApiError(400, "Error while updating the status")
-    }
 
     return res
         .status(200)
@@ -213,22 +176,14 @@ const togglePublishStatus = asyncHandler(async (req, res) => {
 
 })
 
-
 const getAllVideos = asyncHandler(async (req, res) => {
 
     const videos = await Video.find({ isPublished: true }).populate("owner", "username fullname avatar").sort({ createdAt: -1 })
 
-    if (videos.length == 0) {
-        return res
-            .status(200)
-            .json(new ApiResponse(200, videos, "No Videos to display"))
-    }
     return res
         .status(200)
-        .json(new ApiResponse(201, videos, "Videos fetched Successfully"))
-
+        .json(new ApiResponse(200, videos, videos.length ? "Videos fetched Successfully" : "No Videos to display"))
 })
-
 
 export {
     getAllVideos,

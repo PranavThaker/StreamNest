@@ -4,8 +4,6 @@ import { Video } from "../models/video.model.js"
 import { ApiError } from "../utils/ApiError.js"
 import { ApiResponse } from "../utils/ApiResponse.js"
 import { asyncHandler } from "../utils/asyncHandler.js"
-import { User } from "../models/user.model.js"
-import { log } from "console"
 
 const getVideoComments = asyncHandler(async (req, res) => {
     const { videoId } = req.params
@@ -61,7 +59,6 @@ const getVideoComments = asyncHandler(async (req, res) => {
         ]
     )
 
-
     const paginateComments = await Comment.aggregatePaginate(
         findComments,
         {
@@ -72,7 +69,6 @@ const getVideoComments = asyncHandler(async (req, res) => {
     return res
         .status(200)
         .json(new ApiResponse(200, paginateComments, "Comments fetched successfully"))
-
 
 })
 
@@ -91,23 +87,13 @@ const addComment = asyncHandler(async (req, res) => {
         video: req.params.videoId
     })
 
-    const postedComment = await Comment.findById(comment._id)
-
-    if (!postedComment) {
-        throw new ApiError(500, "Something went wrong while posting the comment")
-    }
-
     return res
         .status(201)
-        .json(new ApiResponse(201, postedComment, "Comment posted Successfully"))
+        .json(new ApiResponse(201, comment, "Comment posted Successfully"))
 
 })
 
 const updateComment = asyncHandler(async (req, res) => {
-
-    if (!req.params.commentId) {
-        throw new ApiError(400, "Comment ID is required")
-    }
 
     if (!req.body.content?.trim()) throw new ApiError(400, "Content can't be empty")
 
@@ -139,10 +125,6 @@ const updateComment = asyncHandler(async (req, res) => {
 
 const deleteComment = asyncHandler(async (req, res) => {
 
-    if (!req.params.commentId) {
-        throw new ApiError(400, "Comment ID is required ")
-    }
-
     const getComment = await Comment.findById(req.params.commentId);
 
     if (!getComment) {
@@ -155,7 +137,6 @@ const deleteComment = asyncHandler(async (req, res) => {
     else {
         throw new ApiError(403, "Unauthorized to delete comment")
     }
-
 
     res
         .status(200)

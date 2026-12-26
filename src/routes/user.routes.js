@@ -17,7 +17,6 @@ router.route("/register").post(
     ]),
     registerUser
 )
-// Done :- Register, Login, current-user
 
 router.route("/login").post(loginUser)
 

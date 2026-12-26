@@ -1,17 +1,12 @@
-import mongoose, { isValidObjectId } from "mongoose"
+import mongoose from "mongoose"
 import { User } from "../models/user.model.js"
 import { Subscription } from "../models/subscription.model.js"
 import { ApiError } from "../utils/ApiError.js"
 import { ApiResponse } from "../utils/ApiResponse.js"
 import { asyncHandler } from "../utils/asyncHandler.js"
 
-
 const toggleSubscription = asyncHandler(async (req, res) => {
     const { channelId } = req.params
-
-    if (!channelId) {
-        throw new ApiError(400, "Channel ID is required")
-    }
 
     const findChannel = await User.findById(channelId);
 
@@ -32,9 +27,6 @@ const toggleSubscription = asyncHandler(async (req, res) => {
             channel: channelId
         })
 
-        if (!subscribeToChannel) {
-            throw new ApiError(500, "Error while Subscribing ")
-        }
         res
             .status(201)
             .json(new ApiResponse(200, subscribeToChannel, "Subscribed to Channel"))
@@ -53,10 +45,6 @@ const toggleSubscription = asyncHandler(async (req, res) => {
 
 const getUserChannelSubscribers = asyncHandler(async (req, res) => {
     const channelId = req.params.subscriberId
-
-    if (!channelId) {
-        throw new ApiError(400, "Channel ID is required")
-    }
 
     const findChannel = await Subscription.aggregate(
         [
@@ -95,10 +83,6 @@ const getUserChannelSubscribers = asyncHandler(async (req, res) => {
 // controller to return channel list to which user has subscribed
 const getSubscribedChannels = asyncHandler(async (req, res) => {
     const subscriberId = req.params.channelId
-
-    if (!subscriberId) {
-        throw new ApiError(400, "Channel ID is required")
-    }
 
     const findChannels = await Subscription.aggregate([
         {

@@ -3,7 +3,7 @@ import { duration, plural, timeAgo, tintFor } from "../format"
 
 export const channelPath = (user) => `/channel/${encodeURIComponent(user.username)}`
 
-export function Thumb({ video }) {
+function Thumb({ video }) {
     return (
         <span className="thumb">
             <img src={video.thumbnail.url} alt="" loading="lazy" />

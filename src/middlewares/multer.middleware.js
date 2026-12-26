@@ -1,4 +1,5 @@
 import multer from "multer";
+import fs from "fs"
 import os from "os"
 import path from "path"
 import { randomUUID } from "crypto"
@@ -7,8 +8,12 @@ import { ApiError } from "../utils/ApiError.js"
 const storage = multer.diskStorage({
     destination: (req, file, cb) =>
         cb(null, os.tmpdir()),
-    filename: (req, file, cb) =>
-        cb(null, `${randomUUID()}${path.extname(file.originalname)}`),
+    filename: (req, file, cb) => {
+        const name = `${randomUUID()}${path.extname(file.originalname)}`
+        // Multer leaves the half-written file behind when an upload is cancelled
+        req.once("aborted", () => fs.rm(path.join(os.tmpdir(), name), { force: true }, () => { }))
+        cb(null, name)
+    },
 })
 
 const fileFilter = (req, file, cb) => {

@@ -3,7 +3,7 @@ import { User } from "../models/user.model.js"
 import { deleteOnCloudinary, uploadOnCloudinary } from "../utils/cloudinary.js"
 import { ApiError } from "../utils/ApiError.js"
 import { ApiResponse } from "../utils/ApiResponse.js"
-import jwt, { decode } from "jsonwebtoken"
+import jwt from "jsonwebtoken"
 import mongoose from "mongoose"
 
 const generateAccessAndRefreshTokens = async (userId) => {
@@ -22,32 +22,8 @@ const generateAccessAndRefreshTokens = async (userId) => {
 }
 
 const registerUser = asyncHandler(async (req, res) => {
-    // Get user details from frontend 
-    // Validation - Not Empty
-    // Check if user already exist using username or email or both
-    // Check for images, check for avatar 
-    // Upload images to cloudinary
-    // Create user object - create entry in DB
-    // Remove password and refresh token field from response 
-    // Check for user creation
-    // Return response 
-
-    if (req.body == undefined) {
-        throw new ApiError(400, "All fields are compulsory")
-
-    }
 
     const { username, email, fullname, password } = req.body
-    // console.log("---------------Req Body -------------------------");
-
-    // console.log(req.body)
-    console.log(username, email, fullname);
-
-    // if (fullname === "") {
-    //     throw new ApiError(400, "Full Name is required")
-    // }
-
-
 
     if (
         [fullname, email, username, password].some((field) => !field?.trim())) {
@@ -58,7 +34,6 @@ const registerUser = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Password must be at least 8 characters")
     }
 
-
     const existedUser = await User.findOne({
         $or: [{ username }, { email }]
     })
@@ -66,9 +41,6 @@ const registerUser = asyncHandler(async (req, res) => {
     if (existedUser) {
         throw new ApiError(409, "User with email or username already exist")
     }
-    // console.log("------------------Req Files--------------------------");
-
-    // console.log(req.files);
 
     const avatarLocalPath = req.files?.avatar?.[0]?.path
     const coverImageLocalPath = req.files?.coverImage?.[0]?.path
@@ -103,10 +75,6 @@ const registerUser = asyncHandler(async (req, res) => {
         "-password -refreshToken"
     )
 
-    if (!createdUser) {
-        throw new ApiError(500, "Something went wrong while registering the user")
-    }
-
     return res.status(201).json(
         new ApiResponse(200, createdUser, "User registered successfully")
     )
@@ -114,30 +82,12 @@ const registerUser = asyncHandler(async (req, res) => {
 })
 
 const loginUser = asyncHandler(async (req, res) => {
-    // take username/email and password 
-    // validate
-    // check for user
-    // if exist generate tokens
-    // redirect to main page
-
-    // OR
-
-    /*
-    req body -> data
-    username or email
-    find the user
-    password check
-    access and refresh token
-    send cookie
-    */
-
 
     const { email, username, password } = req.body;
 
     if (!username && !email) {
         throw new ApiError(400, "Username or password is required")
     }
-
 
     const user = await User.findOne({ $or: [{ username }, { email }] })
 
@@ -176,19 +126,12 @@ const loginUser = asyncHandler(async (req, res) => {
 })
 
 const logoutUser = asyncHandler(async (req, res) => {
-    console.log("Fourth Step");
 
     await User.findByIdAndUpdate(req.user._id, {
         $unset: {
             refreshToken: 1
         }
-    }
-        ,
-        {
-            new: true
-        }
-    )
-    console.log("Fifth Step");
+    })
 
     const options = {
         httpOnly: true,
@@ -272,7 +215,6 @@ const changeCurrentPassword = asyncHandler(async (req, res) => {
         .status(200)
         .json(new ApiResponse(200, {}, "Password Changed Successfully"))
 
-
 })
 
 const getCurrentUser = asyncHandler(async (req, res) => {
@@ -308,7 +250,6 @@ const updateUserAvatar = asyncHandler(async (req, res) => {
 
     const avatarLocalPath = req.file?.path // If multiple files are uploaded then use files else file
 
-
     if (!avatarLocalPath) {
         throw new ApiError(400, "Avatar file is missing")
     }
@@ -325,7 +266,6 @@ const updateUserAvatar = asyncHandler(async (req, res) => {
     if (!imageDelete) {
         throw new ApiError(400, "Error while deleting file of Avatar")
     }
-
 
     const user = await User.findByIdAndUpdate(
         req.user?._id,
@@ -346,7 +286,6 @@ const updateUserAvatar = asyncHandler(async (req, res) => {
             new ApiResponse(200, user, "Avatar Updated Successfully")
         )
 
-
 })
 
 const updateUserCoverImage = asyncHandler(async (req, res) => {
@@ -361,11 +300,9 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Error while uploading Cover Image")
     }
 
-
     const previousImage = req.user?.coverImage.public_id;
 
-    const imageDelete = await deleteOnCloudinary(previousImage)
-
+    await deleteOnCloudinary(previousImage)
 
     const user = await User.findByIdAndUpdate(
         req.user?._id,
@@ -501,7 +438,7 @@ const getWatchHistory = asyncHandler(async (req, res) => {
     ])
 
     const order = req.user.watchHistory.map(String)
-    const history = user[0].watchHistory.sort((a, b) => order.indexOf(String(a._id)) - order.indexOf(String(b._id)))
+    user[0].watchHistory.sort((a, b) => order.indexOf(String(a._id)) - order.indexOf(String(b._id)))
 
     return res
         .status(200)
